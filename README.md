@@ -1,90 +1,42 @@
-# FastAPI + S3 (MinIO) Example
+# fastapi-s3-local
 
-This project demonstrates a simple FastAPI application that interacts with MinIO, a local S3-compatible object storage server. Using boto3, the AWS S3 Python SDK, the application provides FastAPI endpoints to upload, list, download, and delete files in a local bucket. The project is fully containerized with Docker for both MinIO and FastAPI.
+*Last reviewed 2026-12-18 23:23, at `9209a24`.*
 
-<br>
+FastAPI app that uploads, lists, downloads and deletes text files in an S3 bucket. It is published on Docker Hub as [`jimmygian/fastapi-s3-local`](https://hub.docker.com/r/jimmygian/fastapi-s3-local).
 
-## **Project Structure**
+## Run
 
-```
-fastapi-s3/
-│
-├─ app/
-│ └─ main.py # FastAPI application
-│
-├─ Dockerfile # Builds FastAPI Docker image
-├─ requirements.txt # Python dependencies
-```
-
-<br>
-
-## **Prerequisites**
-
-- Docker installed (for both MinIO and FastAPI containers)
-- Python 3.11+ (optional, only if you want to run FastAPI outside Docker)
-- `pip` (optional, for local FastAPI)
-
-<br>
-<br>
-
-## **Steps to set-up project***
-
-
-
-### **Step 1**: Start MinIO (Local S3 Server)
-
-Run the following Docker command:
+1. Start an S3 server on port 9000 first, because the app connects to it at startup:
 
 ```bash
-docker run -p 9000:9000 -p 9001:9001 \
-  -e MINIO_ROOT_USER=minioadmin \
-  -e MINIO_ROOT_PASSWORD=minioadmin \
-  --name minio \
-  -v minio_data:/data \
-  minio/minio server /data --console-address ":9001"
+docker run -d -p 9000:9090 adobe/s3mock
 ```
 
-
-* S3 API: http://localhost:9000
-* MinIO Console: http://localhost:9001
-* Credentials:
-  > User: minioadmin,
-  > Password: minioadmin
-
-
-<br>
-
-### **Step 2**: Build and Run FastAPI Application
-
-1. Build Docker Image
+2. Start the app:
 
 ```bash
-docker build -t fastapi-s3 .
+docker run -p 8000:8000 --add-host=host.docker.internal:host-gateway jimmygian/fastapi-s3-local
 ```
 
+3. Open http://localhost:8000/docs to try it.
 
-2. Run FastAPI container
+## Build from source
 
 ```bash
-docker run -p 8000:8000 --name fastapi-s3 fastapi-s3
+docker build -t jimmygian/fastapi-s3-local .
 ```
-FastAPI will be available at: http://localhost:8000/docs
 
-<br>
+## Endpoints
 
-### **Step 3**: Test FastAPI Endpoints
-Use the Swagger UI at http://localhost:8000/docs or curl:
+| Endpoint | Method | What it does |
+|---|---|---|
+| `/upload/` | POST | Upload a text file |
+| `/list/` | GET | List files |
+| `/download/{filename}` | GET | Download a file |
+| `/delete/{filename}` | DELETE | Delete a file |
 
-| Endpoint               | Method | Description                  |
-| ---------------------- | ------ | ---------------------------- |
-| `/upload/`             | POST   | Upload a text file           |
-| `/list/`               | GET    | List all files in `mybucket` |
-| `/download/{filename}` | GET    | Download a specific file     |
-| `/delete/{filename}`   | DELETE | Delete a specific file       |
+## Notes
 
-<br>
-
-### **Step 4**: Notes
-- FastAPI connects to MinIO at: http://host.docker.internal:9000 (Windows)
-- On Linux, replace with the Docker network alias or container name.
-- Keys can include paths: "folder/file.txt" for organizing files.
+- The app reaches the S3 server at `http://host.docker.internal:9000` with access key `minioadmin` and secret `minioadmin`, because those values are set in `app/main.py`.
+- The `--add-host` flag is in the run command because Linux Docker does not define `host.docker.internal` on its own.
+- Files go into the bucket `mybucket2`, which the app creates at startup.
